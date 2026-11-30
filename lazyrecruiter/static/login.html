@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · LazyRecruiter</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="login">
+  <form id="form" autocomplete="on">
+    <h1>LazyRecruiter</h1>
+    <p>Private dashboard. Sign in to continue.</p>
+    <input id="username" name="username" autocomplete="username" placeholder="Username" required autocapitalize="none" spellcheck="false">
+    <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Password" required>
+    <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7" placeholder="6-digit code (if 2FA is on)">
+    <div id="error" class="error" role="alert"></div>
+    <button id="submit" type="submit">Sign in</button>
+  </form>
+</main>
+<script src="/static/login.js"></script>
+</body>
+</html>

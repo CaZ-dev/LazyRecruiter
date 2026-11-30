@@ -13,6 +13,14 @@ class Filters:
 
 
 @dataclass
+class Security:
+    # Send the login cookie only over HTTPS. Keep true in production (behind Caddy etc).
+    # Browsers treat http://localhost as secure, so local use still works.
+    cookie_secure: bool = True
+    session_days: int = 7
+
+
+@dataclass
 class Config:
     poll_interval_minutes: int
     database: str
@@ -20,6 +28,7 @@ class Config:
     companies: dict[str, list[str]]
     telegram_token: str | None
     telegram_chat_id: str | None
+    security: Security = field(default_factory=Security)
 
 
 def _load_dotenv(path: Path) -> None:
@@ -41,6 +50,7 @@ def load_config(path: str | None = None) -> Config:
         raise SystemExit(f"Config file {path!r} not found. Copy config.example.yaml to config.yaml.")
     raw = yaml.safe_load(Path(path).read_text()) or {}
     f = raw.get("filters") or {}
+    sec = raw.get("security") or {}
     return Config(
         poll_interval_minutes=int(raw.get("poll_interval_minutes", 10)),
         database=raw.get("database", "jobs.db"),
@@ -52,4 +62,8 @@ def load_config(path: str | None = None) -> Config:
         companies={k: list(v or []) for k, v in (raw.get("companies") or {}).items()},
         telegram_token=os.environ.get("TELEGRAM_BOT_TOKEN") or None,
         telegram_chat_id=os.environ.get("TELEGRAM_CHAT_ID") or None,
+        security=Security(
+            cookie_secure=bool(sec.get("cookie_secure", True)),
+            session_days=int(sec.get("session_days", 7)),
+        ),
     )

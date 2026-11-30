@@ -13,18 +13,24 @@ cp config.example.yaml config.yaml   # pick companies, keywords, locations
 cp .env.example .env                 # add your Telegram details
 ```
 
+**Create your login** (the dashboard won't start until a user exists):
+```bash
+python -m lazyrecruiter user add yourname
+```
+It asks for a password (12+ characters) and shows a **2FA key**. Add it to Google Authenticator, 1Password or Authy ("enter a setup key").
+
 **Telegram:**
 1. In Telegram, message **@BotFather** → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`.
 2. Send any message to your new bot.
 3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `"chat":{"id": ...}` into `TELEGRAM_CHAT_ID`.
-4. Check it: `python -m lazyrecruiter --test-telegram`
+4. Check it: `python -m lazyrecruiter test-telegram`
 
 ## Run
 
 ```bash
 python -m lazyrecruiter                 # bot + dashboard at http://127.0.0.1:8000
-python -m lazyrecruiter --once          # poll once and exit (for cron)
-python -m lazyrecruiter --host 0.0.0.0  # make the dashboard reachable from other devices
+python -m lazyrecruiter once            # poll once and exit (for cron)
+python -m lazyrecruiter test-telegram   # check Telegram works
 ```
 
 The **first check of each company saves its existing openings without alerting**, so you don't get hundreds of messages. After that, you get an alert for every new opening that matches your filters.
@@ -48,9 +54,51 @@ If a slug is wrong, the dashboard's **boards** section shows it as failing.
 - Search box, a "matches only" toggle and a "show closed" toggle (jobs taken down by the company)
 - "Check now" button, plus the health of each board
 
-## Keeping it running
+## Who can access it
 
-Run it on any always-on machine: a $5 VPS, a Raspberry Pi, Railway or Fly.io. On a VPS, put it under `systemd` or run it in `tmux`. The dashboard has **no login**, so only expose it publicly behind something like Cloudflare Access or Tailscale.
+Only people you create accounts for. **There is no sign-up page**: accounts can only be made by someone with shell access to the server.
+
+```bash
+python -m lazyrecruiter user add friend        # share the password + 2FA key with them privately
+python -m lazyrecruiter user list              # who has access, 2FA status, active sessions
+python -m lazyrecruiter user remove friend     # access ends immediately, even mid-session
+python -m lazyrecruiter user passwd yourname   # change password (signs out all devices)
+python -m lazyrecruiter user reset-2fa yourname  # lost phone? get a new 2FA key
+python -m lazyrecruiter user logout-all        # sign everyone out everywhere
+```
+
+Telegram alerts only go to the chat ID in `.env`. To alert several people, add the bot to a private Telegram group and use the group's chat ID.
+
+### What protects the dashboard
+
+| Threat | Protection |
+|---|---|
+| Stolen or guessed password | **2FA** (authenticator app code) on by default; 12+ character passwords, hashed with **scrypt** |
+| Brute-force guessing | Locked after **5 wrong tries per account** (20 per IP) for 15 minutes; failures are logged with the IP. Every failure gets the same message, so attackers can't tell which part was wrong. |
+| Stolen database file | Only password hashes and **hashed** session tokens are stored. The file is owner-readable only (`600`). |
+| Session theft | Random 256-bit tokens in an `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` cookie (JavaScript can't read it, it's HTTPS-only, and it's never sent from other sites); expires after 7 days; revoked instantly on logout, password change or user removal |
+| Cross-site request forgery | `SameSite=Strict` cookie **plus** an Origin check on every POST |
+| Script injection (XSS) | All job data is escaped; strict **Content-Security-Policy** (no inline scripts) |
+| Clickjacking, sniffing, leaks | `frame-ancestors 'none'`, `X-Frame-Options`, `nosniff`, `no-referrer`, HSTS, `no-store` caching |
+| Discovery | API docs disabled, server header removed, `noindex`; only the login page is reachable without a session |
+| Snooping on the network | Listens on `127.0.0.1` only. Reach it through HTTPS (below). |
+
+## Deploying securely
+
+Run it on any always-on Linux machine (a $5 VPS or a Raspberry Pi). Pick **one**:
+
+**Option A: private network only (most secure).** Install [Tailscale](https://tailscale.com) on the server and on your devices (and those of anyone you invite). Run `tailscale serve --bg 8000` on the server. The dashboard gets an HTTPS address that only devices on your Tailscale network can reach, so it's invisible to the internet, and the app's login still applies on top.
+
+**Option B: public HTTPS URL.** Use [Caddy](https://caddyserver.com), which handles HTTPS certificates automatically:
+1. Point a domain (e.g. `jobs.yourdomain.com`) at the server.
+2. Edit and install `deploy/Caddyfile`.
+3. Open only ports 22, 80 and 443 in the firewall: `sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw enable`
+
+For either option, run the app as a sandboxed service that restarts on failure, using `deploy/lazyrecruiter.service` (install steps are inside the file).
+
+**Server checklist:** log in with SSH keys and turn off password SSH logins; enable automatic security updates (`unattended-upgrades`); `chmod 600 .env`; never commit `.env`, `config.yaml` or `jobs.db` (they're already in `.gitignore`); back up `jobs.db` somewhere private.
+
+Only set `cookie_secure: false` if you knowingly serve the dashboard over plain HTTP on a trusted network. Otherwise logins only work over HTTPS or on `localhost`.
 
 ## How it works
 
@@ -68,4 +116,4 @@ every N min → fetch all boards concurrently → normalise → SQLite (dedup on
 | `lazyrecruiter/notifier.py` | Telegram messages (batched, 10 jobs each) |
 | `lazyrecruiter/app.py`, `static/index.html` | API and live dashboard |
 
-Test: `python tests/test_offline.py` (no network needed).
+Tests (no network needed): `python tests/test_offline.py` and `python tests/test_security.py`.

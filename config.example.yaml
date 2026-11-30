@@ -23,3 +23,11 @@ companies:
   greenhouse: [stripe, airbnb, figma, databricks, cloudflare]
   lever: [spotify, palantir]
   ashby: [openai, notion, ramp]
+
+# Dashboard login. Users are created on the server with:
+#   python -m lazyrecruiter user add <name>
+security:
+  # Only send the login cookie over HTTPS. Leave true; http://localhost still works.
+  cookie_secure: true
+  # How long a login lasts before you have to sign in again.
+  session_days: 7

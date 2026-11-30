@@ -1,0 +1,38 @@
+# Runs LazyRecruiter as a locked-down background service that restarts on failure.
+# Install:
+#   sudo useradd --system --home /opt/lazyrecruiter --shell /usr/sbin/nologin lazyrecruiter
+#   sudo cp -r . /opt/lazyrecruiter && sudo chown -R lazyrecruiter: /opt/lazyrecruiter
+#   sudo chmod 600 /opt/lazyrecruiter/.env
+#   sudo cp deploy/lazyrecruiter.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now lazyrecruiter
+[Unit]
+Description=LazyRecruiter job alerts and dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=lazyrecruiter
+WorkingDirectory=/opt/lazyrecruiter
+ExecStart=/opt/lazyrecruiter/.venv/bin/python -m lazyrecruiter run --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=10
+UMask=0077
+
+# Sandboxing: the process can only write its own folder and can't gain privileges.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/lazyrecruiter
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

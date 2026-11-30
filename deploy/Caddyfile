@@ -1,0 +1,13 @@
+# Caddy gets and renews a free HTTPS certificate automatically.
+# 1. Point a DNS record (e.g. jobs.yourdomain.com) at your server's IP.
+# 2. Replace the domain below, copy to /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+jobs.yourdomain.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:8000 {
+		# Live dashboard updates must not be buffered.
+		flush_interval -1
+	}
+	# Keep search engines out.
+	header X-Robots-Tag "noindex, nofollow"
+	header -Server
+}

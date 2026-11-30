@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from datetime import datetime, timezone
 
@@ -33,6 +34,9 @@ def now() -> str:
 
 class DB:
     def __init__(self, path: str):
+        if path != ":memory:" and not os.path.exists(path):
+            # Create the file readable by its owner only (it holds password hashes).
+            os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
         self.conn = sqlite3.connect(path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)

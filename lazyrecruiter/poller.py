@@ -21,6 +21,7 @@ class Poller:
         self.telegram = Telegram(cfg.telegram_token, cfg.telegram_chat_id)
         self.subscribers: set[asyncio.Queue] = set()  # live dashboard connections
         self.last_run: str | None = None
+        self._lock = asyncio.Lock()
 
     def _broadcast(self, event: dict) -> None:
         for q in list(self.subscribers):
@@ -50,7 +51,15 @@ class Poller:
             log.info("%s: %d new jobs", key, len(new))
         return new
 
-    async def run_once(self) -> None:
+    async def run_once(self) -> bool:
+        """Run one poll cycle. Returns False if a cycle was already running."""
+        if self._lock.locked():
+            return False
+        async with self._lock:
+            await self._run()
+        return True
+
+    async def _run(self) -> None:
         sem = asyncio.Semaphore(CONCURRENCY)
         headers = {"User-Agent": "LazyRecruiter/1.0 (personal job alerts)"}
         async with httpx.AsyncClient(timeout=30, headers=headers, follow_redirects=True) as client:
