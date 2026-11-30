@@ -1,0 +1,25 @@
+# How often to check every company (minutes).
+poll_interval_minutes: 10
+
+# Where the SQLite database lives.
+database: jobs.db
+
+# Only jobs that pass these filters trigger a Telegram alert.
+# The dashboard shows every job, with a toggle to show only matches.
+filters:
+  # Job title must contain at least one of these (case-insensitive). Empty = any title.
+  include_keywords: ["engineer", "developer", "data scientist"]
+  # Skip titles containing any of these.
+  exclude_keywords: ["intern", "principal", "director"]
+  # Location must contain one of these. Empty = any location.
+  locations: ["remote", "india", "bangalore", "bengaluru"]
+
+# Companies to watch, grouped by the job board they use.
+# The name is the slug in their careers URL, e.g.
+#   boards.greenhouse.io/stripe     -> greenhouse: stripe
+#   jobs.lever.co/spotify           -> lever: spotify
+#   jobs.ashbyhq.com/openai         -> ashby: openai
+companies:
+  greenhouse: [stripe, airbnb, figma, databricks, cloudflare]
+  lever: [spotify, palantir]
+  ashby: [openai, notion, ramp]

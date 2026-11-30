@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LazyRecruiter</title>
+<style>
+  :root {
+    --bg: #f7f7f8; --card: #fff; --text: #1b1b1f; --muted: #6b6b76; --line: #e4e4e9;
+    --accent: #2563eb; --new: #16a34a; --warn: #b45309; --closed: #9ca3af;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111114; --card: #1b1b20; --text: #ececf1; --muted: #9a9aa6; --line: #2c2c33;
+            --accent: #60a5fa; --new: #4ade80; --warn: #fbbf24; --closed: #6b7280; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 12px 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 12px 0 0; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--closed); }
+  .dot.on { background: var(--new); box-shadow: 0 0 0 3px color-mix(in srgb, var(--new) 25%, transparent); }
+  input[type=search] { flex: 1 1 220px; min-width: 0; padding: 8px 10px; border-radius: 8px;
+         border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; }
+  label { font-size: 13px; color: var(--muted); display: inline-flex; gap: 4px; align-items: center; }
+  button { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+           color: var(--text); font: inherit; cursor: pointer; }
+  .stats { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .stats b { color: var(--text); }
+  .warn { color: var(--warn); }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  .job { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px;
+         background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .job.closed { opacity: .55; }
+  .title { font-weight: 600; color: var(--text); text-decoration: none; }
+  .title:hover { color: var(--accent); }
+  .meta { grid-column: 1; color: var(--muted); font-size: 13px; }
+  .side { grid-row: 1 / span 2; grid-column: 2; text-align: right; font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px;
+         margin-left: 6px; vertical-align: 1px; }
+  .tag.new { background: color-mix(in srgb, var(--new) 18%, transparent); color: var(--new); }
+  .tag.match { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .tag.closed { background: color-mix(in srgb, var(--closed) 25%, transparent); color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+  details { margin-top: 6px; font-size: 13px; color: var(--muted); }
+  details table { border-collapse: collapse; margin-top: 6px; width: 100%; }
+  details td { padding: 2px 8px 2px 0; border-bottom: 1px solid var(--line); word-break: break-word; }
+  @media (max-width: 560px) {
+    .job { grid-template-columns: 1fr; }
+    .side { grid-row: auto; grid-column: 1; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>LazyRecruiter</h1>
+    <span class="live"><span id="dot" class="dot"></span><span id="liveText">connecting…</span></span>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <input id="q" type="search" placeholder="Search title, company, location">
+    <label><input id="matched" type="checkbox" checked> Matches only</label>
+    <label><input id="closed" type="checkbox"> Show closed</label>
+    <button id="refresh" type="button">Check now</button>
+  </div>
+  <div class="row stats" id="stats"></div>
+</header>
+<main id="list"><div class="empty">Loading…</div></main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NEW_HOURS = 24;
+
+function ago(iso) {
+  if (!iso) return "";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  return Math.floor(s / 86400) + "d ago";
+}
+
+// Remember filter choices per browser.
+try {
+  const saved = JSON.parse(localStorage.getItem("lr-filters") || "{}");
+  if ("matched" in saved) $("matched").checked = saved.matched;
+  if ("closed" in saved) $("closed").checked = saved.closed;
+} catch {}
+
+async function loadJobs() {
+  const params = new URLSearchParams({
+    matched: $("matched").checked, closed: $("closed").checked, q: $("q").value,
+  });
+  try { localStorage.setItem("lr-filters", JSON.stringify({matched: $("matched").checked, closed: $("closed").checked})); } catch {}
+  const jobs = await (await fetch("/api/jobs?" + params)).json();
+  if (!jobs.length) {
+    $("list").innerHTML = '<div class="empty">No jobs yet. The first check stores existing openings; new ones show up here and on Telegram.</div>';
+    return;
+  }
+  $("list").innerHTML = jobs.map(j => {
+    const isNew = (Date.now() - new Date(j.first_seen).getTime()) < NEW_HOURS * 3600e3;
+    return `<div class="job${j.closed ? " closed" : ""}">
+      <div><a class="title" href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>
+        ${isNew ? '<span class="tag new">NEW</span>' : ""}
+        ${j.matched ? '<span class="tag match">match</span>' : ""}
+        ${j.closed ? '<span class="tag closed">closed</span>' : ""}</div>
+      <div class="meta">${esc(j.company)} · ${esc(j.location || "n/a")} · ${esc(j.source)}</div>
+      <div class="side">seen ${ago(j.first_seen)}${j.posted_at ? "<br>posted " + ago(j.posted_at) : ""}</div>
+    </div>`;
+  }).join("");
+}
+
+async function loadStatus() {
+  const s = await (await fetch("/api/status")).json();
+  const failing = s.boards.filter(b => b.last_error);
+  $("stats").innerHTML =
+    `<span><b>${s.open_jobs}</b> open · <b>${s.matched_jobs}</b> matching · last check ${s.last_run ? ago(s.last_run) : "pending"} · every ${s.poll_interval_minutes} min</span>` +
+    (s.telegram_enabled ? "" : ' <span class="warn">· Telegram not configured</span>') +
+    `<details><summary>${s.boards.length} boards${failing.length ? ` · <span class="warn">${failing.length} failing</span>` : ""}</summary>
+      <table>${s.boards.map(b => `<tr><td>${esc(b.key)}</td><td>${b.job_count ?? "–"} jobs</td>
+        <td class="${b.last_error ? "warn" : ""}">${b.last_error ? esc(b.last_error) : "ok " + ago(b.last_ok)}</td></tr>`).join("")}</table>
+    </details>`;
+}
+
+const refreshAll = () => Promise.all([loadJobs(), loadStatus()]).catch(console.error);
+
+let t;
+$("q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(loadJobs, 250); });
+$("matched").addEventListener("change", loadJobs);
+$("closed").addEventListener("change", loadJobs);
+$("refresh").addEventListener("click", async () => {
+  $("refresh").disabled = true; $("refresh").textContent = "Checking…";
+  await fetch("/api/refresh", { method: "POST" });
+  setTimeout(() => { $("refresh").disabled = false; $("refresh").textContent = "Check now"; }, 4000);
+});
+
+function connect() {
+  const es = new EventSource("/api/stream");
+  es.onopen = () => { $("dot").classList.add("on"); $("liveText").textContent = "live"; };
+  es.onerror = () => { $("dot").classList.remove("on"); $("liveText").textContent = "reconnecting…"; };
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    refreshAll();
+    if (ev.matched > 0) document.title = `(${ev.matched}) LazyRecruiter`;
+  };
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "LazyRecruiter"; });
+setInterval(loadStatus, 60000); // keep "x min ago" fresh
+refreshAll();
+connect();
+</script>
+</body>
+</html>
