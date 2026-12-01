@@ -4,7 +4,22 @@ Watches company job boards, sends **Telegram alerts** for new openings that matc
 
 It reads the public job feeds that companies publish through **Greenhouse, Lever and Ashby**, the systems most tech companies use for hiring. There's no LinkedIn scraping, so nothing can get your account banned, and jobs usually show up here before they reach LinkedIn.
 
-## Setup (about 5 minutes)
+## Quick install on a server (Ubuntu/Debian)
+
+```bash
+git clone -b claude/linkedin-scraper-alerts-p844gx https://github.com/CaZ-dev/LazyRecruiter
+cd LazyRecruiter && sudo bash deploy/install.sh
+```
+
+The script installs everything into `/opt/lazyrecruiter`, then:
+- connects Telegram (it finds your chat ID for you)
+- creates your login with 2FA
+- runs the bot as a background service
+- optionally sets up private access through Tailscale or a domain over HTTPS, plus a firewall
+
+To update later: `git pull`, then run the script again. Your settings and data are kept.
+
+## Manual setup (about 5 minutes)
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
