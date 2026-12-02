@@ -1,0 +1,6 @@
+# Local development only (`npm run dev`). Never used in production.
+DEV_MODE=true
+# Skip Cloudflare Access locally and act as this user (only works on localhost).
+DEV_FAKE_EMAIL=you@example.com
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=

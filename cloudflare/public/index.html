@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>LazyRecruiter</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>LazyRecruiter</h1>
+    <span class="live"><span id="dot" class="dot"></span><span id="liveText">connecting…</span></span>
+    <span class="user"><span id="who"></span><a id="logout" class="btn" href="/cdn-cgi/access/logout">Log out</a></span>
+  </div>
+  <div class="row mt">
+    <input id="q" type="search" placeholder="Search title, company, location">
+    <label><input id="matched" type="checkbox" checked> Matches only</label>
+    <label><input id="closed" type="checkbox"> Show closed</label>
+    <button id="refresh" type="button">Check now</button>
+    <button id="openSettings" type="button">Settings</button>
+  </div>
+  <div class="row stats" id="stats"></div>
+</header>
+<main id="list"><div class="empty">Loading…</div></main>
+
+<dialog id="settings">
+  <form id="settingsForm" method="dialog">
+    <h2>Settings</h2>
+    <fieldset>
+      <legend>Companies to watch</legend>
+      <p class="hint">Use the name from a job link: <b>boards.greenhouse.io/<u>stripe</u></b>, <b>jobs.lever.co/<u>spotify</u></b>, <b>jobs.ashbyhq.com/<u>openai</u></b>. Separate with commas.</p>
+      <label class="field">Greenhouse<textarea id="s_greenhouse" rows="2"></textarea></label>
+      <label class="field">Lever<textarea id="s_lever" rows="2"></textarea></label>
+      <label class="field">Ashby<textarea id="s_ashby" rows="2"></textarea></label>
+    </fieldset>
+    <fieldset>
+      <legend>Which jobs alert you</legend>
+      <label class="field">Title must contain one of (empty = any)<textarea id="s_include" rows="2"></textarea></label>
+      <label class="field">Skip titles containing<textarea id="s_exclude" rows="2"></textarea></label>
+      <label class="field">Location must contain one of (empty = anywhere)<textarea id="s_locations" rows="2"></textarea></label>
+    </fieldset>
+    <label class="field">Check each company every (minutes)<input id="s_interval" type="number" min="5" max="1440" step="1"></label>
+    <p id="settingsMsg" class="msg" role="alert"></p>
+    <div class="actions">
+      <button id="testTelegram" class="left" type="button">Send test alert</button>
+      <button id="cancelSettings" type="button">Cancel</button>
+      <button id="saveSettings" class="primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/app.js"></script>
+</body>
+</html>

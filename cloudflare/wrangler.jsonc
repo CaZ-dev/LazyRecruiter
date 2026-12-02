@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lazyrecruiter",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+
+  // Never expose the app on *.workers.dev or preview URLs: those aren't behind
+  // Cloudflare Access. It's only reachable on your own domain (routes below).
+  "workers_dev": false,
+  "preview_urls": false,
+
+  // 1) Your domain or subdomain (must be on your Cloudflare account).
+  "routes": [{ "pattern": "jobs.example.com", "custom_domain": true }],
+
+  // Check job boards every minute; each run checks the few boards that are due,
+  // which keeps every run inside the free plan's CPU limit.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // Dashboard files. The Worker runs first for every request, so nothing is
+  // served without passing the Access check.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+
+  // 2) Paste the database_id printed by:  npx wrangler d1 create lazyrecruiter
+  "d1_databases": [
+    { "binding": "DB", "database_name": "lazyrecruiter", "database_id": "PASTE-DATABASE-ID-HERE", "migrations_dir": "migrations" }
+  ],
+
+  "vars": {
+    // 3) From Cloudflare Zero Trust → Access → Applications → your app:
+    "ACCESS_TEAM_DOMAIN": "yourteam.cloudflareaccess.com",
+    "ACCESS_AUD": "PASTE-APPLICATION-AUDIENCE-TAG-HERE",
+    // Optional second check on top of the Access policy: comma-separated emails.
+    "ALLOWED_EMAILS": "",
+    // Boards checked per one-minute run. 3 boards/min = every board every ~10 min for 30 boards.
+    "BOARDS_PER_RUN": "3"
+  },
+
+  "observability": { "enabled": true }
+}

@@ -4,6 +4,18 @@ Watches company job boards, sends **Telegram alerts** for new openings that matc
 
 It reads the public job feeds that companies publish through **Greenhouse, Lever and Ashby**, the systems most tech companies use for hiring. There's no LinkedIn scraping, so nothing can get your account banned, and jobs usually show up here before they reach LinkedIn.
 
+## Two ways to run it
+
+| | **Cloudflare, no server** ([`cloudflare/`](cloudflare/README.md)) | **Your own server** (this page) |
+|---|---|---|
+| Runs on | Cloudflare Workers + D1 database | Any Ubuntu/Debian machine |
+| Cost | Free plan + domain (~$10/yr) | Server (~$4–7/mo) |
+| Maintenance | None | OS updates, backups |
+| Login | Cloudflare Access (email code / Google) | Built-in accounts + 2FA |
+| Settings | Edited in the dashboard | `config.yaml` |
+
+**For Cloudflare, follow [cloudflare/README.md](cloudflare/README.md).** The rest of this page covers the server version.
+
 ## Quick install on a server (Ubuntu/Debian)
 
 ```bash
